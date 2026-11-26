@@ -1,6 +1,7 @@
 using DiskArrays
 using OnlineStats: OnlineStats
 using Statistics
+using LinearAlgebra: LinearAlgebra
 export engine, compute, compute!
 abstract type AbstractEngineArray{T,N} <: AbstractDiskArray{T,N} end
 struct EngineArray{T,N,P} <: AbstractEngineArray{T,N}
@@ -94,6 +95,14 @@ function Base.mapreduce(f, op, A::AbstractEngineArray...; dims=:, init = nothing
     op = GMDWop(ia, outwindows, func)
     first(results_as_diskarrays(op))
 end
+
+function Base.isapprox(x::AbstractEngineArray, y::AbstractArray;
+    atol::Real=0,
+    rtol::Real=Base.rtoldefault(LinearAlgebra.promote_leaf_eltypes(x),LinearAlgebra.promote_leaf_eltypes(y),atol),
+    nans::Bool=false, norm::Function=LinearAlgebra.norm)
+        return mapreduce((a, b) -> isapprox(a, b; rtol=rtol, atol=atol, nans=nans), &, x, y)
+end
+
 missred(f) = (a,b)-> ismissing(a) ? b : ismissing(b) ? a : f(a,b)
 init_min(a) = typemax(Base.nonmissingtype(eltype(a)))
 init_max(a) = typemin(Base.nonmissingtype(eltype(a)))
